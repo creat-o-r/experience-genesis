@@ -10,6 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: node proof.mjs
       - run: node interaction.mjs
+      - run: node extension.mjs
       - run: |
           node lab.mjs > lab.log 2>&1 &
           pid=$!

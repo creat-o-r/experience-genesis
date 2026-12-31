@@ -1,0 +1,18 @@
+name: Genesis proof
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node proof.mjs
+      - run: |
+          node lab.mjs > lab.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8789/ && break; sleep 1; done
+          curl -fsS -H 'Content-Type: application/json' -d '{"objective":"temperature"}' http://127.0.0.1:8789/generate > result.json
+          node -e "const r=require('./result.json');require('node:assert/strict').equal(r.evidence.length,3)"

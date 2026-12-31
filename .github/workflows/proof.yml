@@ -18,3 +18,11 @@ jobs:
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8789/ && break; sleep 1; done
           curl -fsS -H 'Content-Type: application/json' -d '{"objective":"temperature"}' http://127.0.0.1:8789/generate > result.json
           node -e "const r=require('./result.json');require('node:assert/strict').equal(r.evidence.length,3)"
+          curl -fsS -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8789/action > action.json
+          node -e "process.stdout.write(JSON.stringify({proposal:require('./action.json').proposal}))" > request.json
+          curl -fsS -H 'Content-Type: application/json' -d @request.json http://127.0.0.1:8789/execute
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d @request.json http://127.0.0.1:8789/execute)" = 400
+          curl -fsS -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8789/revoke
+          curl -fsS -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8789/action > action.json
+          node -e "process.stdout.write(JSON.stringify({proposal:require('./action.json').proposal}))" > request.json
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d @request.json http://127.0.0.1:8789/execute)" = 400

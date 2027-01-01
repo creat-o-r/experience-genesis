@@ -21,6 +21,27 @@ jobs:
       - run: |
           mkdir -p site
           cp experience.html site/index.html
+          cp signed-experience.js site/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8080 --directory site &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const browser=await chromium.launch({headless:true});
+          try {
+            const page=await browser.newPage();
+            await page.goto('http://localhost:8080');
+            await page.waitForFunction(()=>document.querySelector('#signedEvidence').textContent.includes('signature-and-binding-checked'));
+            await page.click('#signedAdvance');
+            await page.waitForFunction(()=>document.querySelector('#signedEvidence').textContent.includes('Stale'));
+            await page.click('#signedGenerate');
+            await page.waitForFunction(()=>document.querySelector('#signedEvidence').textContent.includes('signature-and-binding-checked'));
+          } finally {await browser.close()}
+          JS
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

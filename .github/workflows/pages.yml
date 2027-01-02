@@ -21,7 +21,7 @@ jobs:
       - run: |
           mkdir -p site
           cp experience.html site/index.html
-          cp signed-experience.js site/
+          cp signed-experience.js negotiated.js site/
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -35,11 +35,21 @@ jobs:
           try {
             const page=await browser.newPage();
             await page.goto('http://localhost:8080');
-            await page.waitForFunction(()=>document.querySelector('#signedEvidence').textContent.includes('signature-and-binding-checked'));
-            await page.click('#signedAdvance');
-            await page.waitForFunction(()=>document.querySelector('#signedEvidence').textContent.includes('Stale'));
-            await page.click('#signedGenerate');
-            await page.waitForFunction(()=>document.querySelector('#signedEvidence').textContent.includes('signature-and-binding-checked'));
+            await page.waitForFunction(()=>document.querySelectorAll('#options article').length===2);
+            await page.locator('[data-option="0"]').click();
+            await page.waitForFunction(()=>document.querySelector('#receipt').textContent.includes('signed receipt'));
+            await page.waitForFunction(()=>document.querySelector('#options').textContent.includes('2 places available'));
+            await page.locator('#party').fill('5');
+            await page.click('#find');
+            await page.waitForFunction(()=>document.querySelectorAll('#options article').length===1);
+            await page.locator('#party').fill('1');
+            await page.click('#find');
+            await page.waitForFunction(()=>document.querySelectorAll('#options article').length===2);
+            await page.locator('summary').click();
+            await page.click('#revokeAccess');
+            await page.waitForFunction(()=>document.querySelector('#receipt').textContent.includes('revoked'));
+            await page.locator('[data-option="0"]').click();
+            await page.waitForFunction(()=>document.querySelector('#receipt').textContent.includes('Permission denied'));
           } finally {await browser.close()}
           JS
       - uses: actions/configure-pages@v5

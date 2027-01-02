@@ -31,7 +31,7 @@ export async function opportunities(snapshots,trust,quantity){
 export async function verifyReceipt(plan,signed,trust,subject){
  await inspect(compose([signed],"all"),[signed],trust);
  const f=signed.body.records.find(r=>r.id==="offer")?.fields,r=f?.lastReceipt;
- if(signed.body.source!==plan.source||signed.body.revision!==plan.revision+1||!r||r.request!==plan.id||r.subject!==subject||r.quantity!==plan.seats||r.priorRevision!==plan.revision||r.before-r.quantity!==r.after||f.available!==r.after)throw Error("Receipt mismatch");
+ if(signed.body.source!==plan.source||signed.body.revision!==plan.revision+1||!r||r.request!==plan.id||r.subject!==subject||r.quantity!==plan.seats||r.priorRevision!==plan.revision||r.before!==plan.available||r.before-r.quantity!==r.after||f.available!==r.after)throw Error("Receipt mismatch");
  return {receipt:r,commitment:await digest(signed.body)};
 }
 export async function mountReservations(root){
@@ -53,7 +53,9 @@ export async function mountReservations(root){
  async function reserve(option){if(busy)return;busy=true;try{const plan={...option,id:crypto.randomUUID()},provider=providers.find(p=>p.id===plan.source);const signed=await provider.execute(plan,grants.get(plan.source),subject);const proof=await verifyReceipt(plan,signed,trust,subject);$("receipt").textContent="Reservation confirmed · "+proof.receipt.quantity+" places · signed receipt";await refresh()}catch(e){$("receipt").textContent=e.message;await refresh()}finally{busy=false}}
  $("find").onclick=()=>refresh().catch(e=>$("receipt").textContent=e.message);
  $("compare").onclick=()=>{layout=layout==="cards"?"comparison":"cards";$("compare").textContent=layout==="cards"?"Compare workshops":"Explore workshops";void refresh().catch(e=>$("receipt").textContent=e.message)};
- $("shareScene").onclick=()=>{if(!portable)return;const url=URL.createObjectURL(new Blob([JSON.stringify(portable,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="selection-evidence.json";a.click();URL.revokeObjectURL(url)};
+ function save(value,name){const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
+ $("shareScene").onclick=()=>{if(portable)save(portable,"selection-evidence.json")};
+ $("shareKeys").onclick=()=>save({sources:[...trust].map(([id,key])=>({id,key}))},"candidate-source-keys.json");
 
  $("revokeAccess").onclick=()=>{try{providers.forEach(p=>p.revoke());$("receipt").textContent="Reservation permission revoked";void refresh()}catch(e){$("receipt").textContent=e.message}};
  await refresh();

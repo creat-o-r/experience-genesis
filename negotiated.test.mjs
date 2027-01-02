@@ -19,7 +19,7 @@ const next=(await opportunities([await a.snapshot(),await b.snapshot()],trust,1)
 a.revoke();await assert.rejects(a.execute({...next,id:"revoked"},grant,subject),/Permission/);
 console.log("Signed negotiation: capacity, grant, identity, replay, stale revision, tampered receipt and revocation checks passed");
 
-import {source,digest} from "./signed-experience.js";
+import {source,digest,canonical} from "./signed-experience.js";
 import {selectionModel,composeSelection,verifySelection} from "./portable-scene.js";
 const x=await source(),y=await source(),keys=new Map([[x.id,x.key],[y.id,y.key]]);
 const data=[await x.issue(1,[{id:"battery",fields:{charge:80,name:"Battery"}}]),await y.issue(1,[{id:"tank",fields:{charge:30,name:"Tank"}}])];
@@ -35,5 +35,18 @@ await assert.rejects(verifySelection(omitted,[data[1]],keys,[x.id,y.id]),/Missin
 await assert.rejects(verifySelection(scene,data,new Map(),[x.id,y.id]),/Untrusted/);
 await assert.rejects(verifySelection(scene,[await x.issue(2,[]),data[1]],keys,[x.id,y.id]),/stale/);
 const other=await composeSelection({...m,layout:"comparison"},data);
-assert.deepEqual((await verifySelection(other,data,keys,[x.id,y.id])).rows,scene.rows);
+assert.equal(canonical((await verifySelection(other,data,keys,[x.id,y.id])).rows),canonical(scene.rows));
 console.log("Portable selection: unfamiliar domain, exchange, false claim, omitted source, stale source, untrusted source and layout transformation checks passed");
+
+import {mkdtemp,writeFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {execFileSync} from "node:child_process";
+const dir=await mkdtemp(join(tmpdir(),"genesis-proof-"));
+try{
+ const evidencePath=join(dir,"evidence.json"),trustPath=join(dir,"trust.json");
+ await writeFile(evidencePath,JSON.stringify(exchange));
+ await writeFile(trustPath,JSON.stringify({sources:[...keys].map(([id,key])=>({id,key}))}));
+ const checked=JSON.parse(execFileSync(process.execPath,["inspect-scene.mjs",evidencePath,trustPath],{encoding:"utf8"}));
+ assert.equal(checked.status,"signed-selection-reproduced");assert.equal(checked.rowCount,1);
+}finally{await rm(dir,{recursive:true,force:true})}

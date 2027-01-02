@@ -1,4 +1,5 @@
 import {source,inspect,compose,digest} from "./signed-experience.js";
+import {selectionModel,composeSelection,verifySelection} from "./portable-scene.js";
 // Local independent authorities: no shared mutable capacity or signing key.
 export async function venue(name,date,seats){
  const signer=await source();let available=seats,revision=1,epoch=0,busy=false;
@@ -35,13 +36,25 @@ export async function verifyReceipt(plan,signed,trust,subject){
 }
 export async function mountReservations(root){
  const a=await venue("Community repair workshop","2027-02-10",4),b=await venue("Tool sharing workshop","2027-02-12",7),providers=[a,b],trust=new Map(providers.map(p=>[p.id,p.key])),subject="local-visitor",grants=new Map(providers.map(p=>[p.id,p.grant(subject,6)]));
- const $=id=>root.querySelector("#"+id);let plans=[],busy=false;
- async function refresh(){const result=await opportunities(await Promise.all(providers.map(p=>p.snapshot())),trust,Number($("party").value));plans=result.options;const list=$("options");list.replaceChildren();
+ const $=id=>root.querySelector("#"+id);let plans=[],busy=false,layout="cards",portable=null,refreshId=0;
+ async function refresh(){const ticket=++refreshId,quantity=Number($("party").value);
+ const snapshots=await Promise.all(providers.map(p=>p.snapshot()));
+ const result=await opportunities(snapshots,trust,quantity);
+ const model=selectionModel(snapshots,{filters:[{field:"operation",op:"eq",value:"reserve"},{field:"available",op:"gte",value:quantity}],fields:["name","date","available","epoch","operation"],order:"date",layout});
+ const scene=await composeSelection(model,snapshots);
+ await verifySelection(scene,snapshots,trust,providers.map(p=>p.id));
+ if(ticket!==refreshId)return;
+ portable={scene,snapshots};plans=scene.rows.map(r=>({...r.values,source:r.source,revision:r.revision,seats:quantity}));
+ const list=$("options");list.replaceChildren();list.dataset.layout=layout;
+ if(layout==="comparison"){const heading=document.createElement("p");heading.textContent="Compare date and available places";list.append(heading)}
  for(const [i,p] of plans.entries()){const card=document.createElement("article");const h=document.createElement("h3");h.textContent=p.name;const desc=document.createElement("p");desc.textContent=p.date+" · "+p.available+" places available";const btn=document.createElement("button");btn.textContent="Reserve "+p.seats+" places";btn.dataset.option=String(i);btn.onclick=()=>reserve(p);card.append(h,desc,btn);list.append(card)}
  if(!plans.length)list.textContent="No single workshop has enough places.";return result;
  }
  async function reserve(option){if(busy)return;busy=true;try{const plan={...option,id:crypto.randomUUID()},provider=providers.find(p=>p.id===plan.source);const signed=await provider.execute(plan,grants.get(plan.source),subject);const proof=await verifyReceipt(plan,signed,trust,subject);$("receipt").textContent="Reservation confirmed · "+proof.receipt.quantity+" places · signed receipt";await refresh()}catch(e){$("receipt").textContent=e.message;await refresh()}finally{busy=false}}
  $("find").onclick=()=>refresh().catch(e=>$("receipt").textContent=e.message);
+ $("compare").onclick=()=>{layout=layout==="cards"?"comparison":"cards";$("compare").textContent=layout==="cards"?"Compare workshops":"Explore workshops";void refresh().catch(e=>$("receipt").textContent=e.message)};
+ $("shareScene").onclick=()=>{if(!portable)return;const url=URL.createObjectURL(new Blob([JSON.stringify(portable,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="selection-evidence.json";a.click();URL.revokeObjectURL(url)};
+
  $("revokeAccess").onclick=()=>{try{providers.forEach(p=>p.revoke());$("receipt").textContent="Reservation permission revoked";void refresh()}catch(e){$("receipt").textContent=e.message}};
  await refresh();
 }

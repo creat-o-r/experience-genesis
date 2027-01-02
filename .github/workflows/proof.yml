@@ -12,6 +12,7 @@ jobs:
         with:
           node-version: 22
       - run: node negotiated.test.mjs
+      - run: node federation.test.mjs
       - run: node proof.mjs
       - run: node interaction.mjs
       - run: node extension.mjs

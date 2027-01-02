@@ -21,7 +21,7 @@ jobs:
       - run: |
           mkdir -p site
           cp experience.html site/index.html
-          cp signed-experience.js negotiated.js site/
+          cp signed-experience.js negotiated.js portable-scene.js site/
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -36,6 +36,8 @@ jobs:
             const page=await browser.newPage();
             await page.goto('http://localhost:8080');
             await page.waitForFunction(()=>document.querySelectorAll('#options article').length===2);
+            await page.click('#compare');
+            await page.waitForSelector('#options[data-layout=comparison]');
             await page.locator('[data-option="0"]').click();
             await page.waitForFunction(()=>document.querySelector('#receipt').textContent.includes('signed receipt'));
             await page.waitForFunction(()=>document.querySelector('#options').textContent.includes('2 places available'));
